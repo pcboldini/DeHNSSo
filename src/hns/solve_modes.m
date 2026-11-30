@@ -115,9 +115,12 @@ bt_ooc = strcmp(be,'block_thomas') && isfield(Opt,'bt_ooc') && strcmpi(Opt.bt_oo
 ooc_root = tempdir;
 if isfield(Opt,'bt_ooc_dir') && ~isempty(Opt.bt_ooc_dir);  ooc_root = Opt.bt_ooc_dir;  end
 %% Phase 1: Build LHS matrices (once per run)
-needs_beta = any(StabRes.betavec ~= 0);
-if Opt.mmry == 1 && needs_beta && (isempty(MLA3) || isempty(MLA4))
-    fprintf(' MLA3/MLA4 missing for 3D run, rebuilding LHS.\n');
+needs_beta  = any(StabRes.betavec ~= 0);
+needs_omega = any(StabRes.omegavec ~= 0);
+% A run with omega = 0 (or beta = 0) stores MLA2 (or MLA3/MLA4) as all-zero sparse
+if Opt.mmry == 1 && ((needs_beta && (nnz(MLA3) == 0 || nnz(MLA4) == 0)) || ...
+                     (needs_omega && nnz(MLA2) == 0))
+    fprintf(' Reused LHS lacks the omega or beta blocks, rebuilding LHS.\n');
     Opt.mmry = 0;
 end
 is_compr = isfield(Opt,'compressible') && strcmpi(Opt.compressible, 'on');
