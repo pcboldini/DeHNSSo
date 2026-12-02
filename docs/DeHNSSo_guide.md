@@ -117,6 +117,8 @@ Every `Stab` and `Opt` field the guide documents, grouped by what it controls. "
 | `Opt.newton_ckfile` | checkpoint written each continuation step | `[]` | [Arclength continuation](#pseudo-arclength-continuation-solve_newton) |
 | `Opt.newton_resume` | `on` resumes from `newton_ckfile` | `'off'` | [Arclength continuation](#pseudo-arclength-continuation-solve_newton) |
 | `Opt.newton_mumps_relax` | MUMPS working-space relaxation schedule | — | [Arclength continuation](#pseudo-arclength-continuation-solve_newton) |
+| `Opt.newton_mumps_ooc` | MUMPS factor on disk: `1` always, `0` never | in RAM, disk only if that fails | [Running it](#running-it-mumps-memory-and-where) |
+| `Opt.newton_mumps_maxmem` | cap on the MUMPS working memory, MB per process (`ICNTL(23)`) | none | [Running it](#running-it-mumps-memory-and-where) |
 
 **Linear algebra**
 
@@ -784,6 +786,11 @@ setenv('MUMPS_OOC_TMPDIR', '/Volumes/<your disk>/mumps_ooc');   % e.g. an extern
 
 `solve_newton` stops if that disk has less than 50 GB free, and prints the free space when
 it starts. It also cleans up its own scratch files, since MUMPS leaves them behind.
+
+Without the option, the factor goes to disk only after two failed in-core attempts; set it
+to `1` to skip them. On `callers/benchmark/newton_continuation.m` this gives the same answer
+with 1.0 instead of 8.8 GB of MUMPS memory, 8.2 GB on disk, and about 20 % more time. The
+working memory stays in RAM; `Opt.newton_mumps_maxmem` caps it (MB per process).
 
 **5. Check the answer.** `newton_continuation.m` ends by printing three numbers. On this grid and
 these settings they are

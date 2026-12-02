@@ -40,6 +40,9 @@
 %  Took 4.0 min and ~8.6 GB on an M-series laptop. The step count and timing may
 %  shift with a different MUMPS build; the two numbers should not.
 %
+%  Out of core (Opt.newton_mumps_ooc = 1): same two numbers, MUMPS memory
+%  8.8 -> 1.0 GB, 8.2 GB on disk, ~20 % slower.
+%
 %  MUMPS is required and is a separate dependency. If you have not built it, run
 %  src/external/mumps_5.3.5/install/install_mumps_{macos,linux}.sh, and start MATLAB with
 %  OMP_NUM_THREADS=1 (see docs/DeHNSSo_guide.md, "Running it: MUMPS, memory and where").
@@ -87,6 +90,10 @@ Opt.solver = 'newton';
 Opt.newton_target = 3.00e-3;   % target A0_fund; a short continuation on purpose
 Opt.newton_start  = 2.40e-3;
 Opt.newton_seed2  = 2.50e-3;
+
+%% Out of core
+Opt.newton_mumps_ooc = [];   % [] auto | 1 factor on disk | 0 in RAM
+% setenv('MUMPS_OOC_TMPDIR', '/path/to/big/disk');   % scratch disk; the run stops if < 50 GB free
 
 %% Run
 t = tic;
