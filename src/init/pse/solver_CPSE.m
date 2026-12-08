@@ -45,7 +45,8 @@ function [prof, alpha0, out] = solver_CPSE(omega, beta, StabGrid, Opt)
 %                      Re, ny, Ma, Pr, gamma, Sstar)
 % Opt           [-]    options (pse_Rstart, pse_npre, pse_nx, pse_maxit, pse_tol,
 %                      pse_imag_max, pse_alpha0, mode_select, bc_top,
-%                      pse_precursor, pse_stab)
+%                      pse_precursor, pse_stab, pse_seed (alpha and phi = [rho;u;v;w;T] to start
+%                      from a given state))
 
 %% Outputs
 % Name   size unit   explanation
@@ -149,30 +150,35 @@ end
 xv = Rv.^2 / SG.Re;
 bf = interp_bf(SG, R_fine, Rv, D1, D2);
 
-%% Seed: eigenmode of L0 + a*L1 + a^2*L2 (a = i*alpha) at the first station
-E0 = operator(bf,1, 0,omega,beta,D1,D2,SG);
-Ep = operator(bf,1,+1,omega,beta,D1,D2,SG);
-Em = operator(bf,1,-1,omega,beta,D1,D2,SG);
-[L0,L1,L2] = eig_bc(E0, (Ep-Em)/2, (Ep+Em)/2-E0, N, D1, Opt.bc_top);
-[V,av] = polyeig(L0,L1,L2);
-a = -1i*av;  k = isfinite(a) & abs(a) < 1e3;  a = a(k);  V = V(:,k);
-
-% Physical band (pse_imag_max caps damping; 0.05 keeps near-neutral modes)
-imx = getopt(Opt,'pse_imag_max',0.05);
-b = real(a) > 0.005 & real(a) < 0.5 & imag(a) > -0.1 & imag(a) < imx;
-if any(b); a = a(b);  V = V(:,b); end
-
-% Select the physical mode
-Uc = bf.U(:,1);
-kd = find(Uc <= 0.99*max(Uc), 1);  if isempty(kd); kd = 1; end
-if ~isempty(getopt(Opt,'pse_alpha0',[]))
-    [~,i] = min(abs(a - Opt.pse_alpha0));  alpha = a(i);
+%% Seed: given start (Opt.pse_seed), else eigenmode of L0 + a*L1 + a^2*L2 (a = i*alpha) at the first station
+seed = getopt(Opt,'pse_seed',[]);
+if ~isempty(seed)
+    alpha = seed.alpha;  phi = seed.phi(:);        % e.g. from an HNS field: [rho;u;v;w;T] blocks
 else
-    [alpha,i] = EVfilter(a, V(2*N+1:3*N,:), y, omega, beta, y(kd), SG.Ma, Opt.mode_select);
-end
-phi = V(:,i);
+    E0 = operator(bf,1, 0,omega,beta,D1,D2,SG);
+    Ep = operator(bf,1,+1,omega,beta,D1,D2,SG);
+    Em = operator(bf,1,-1,omega,beta,D1,D2,SG);
+    [L0,L1,L2] = eig_bc(E0, (Ep-Em)/2, (Ep+Em)/2-E0, N, D1, Opt.bc_top);
+    [V,av] = polyeig(L0,L1,L2);
+    a = -1i*av;  k = isfinite(a) & abs(a) < 1e3;  a = a(k);  V = V(:,k);
 
-%% Promote the local eigenmode to a PSE eigenmode
+    % Physical band (pse_imag_max caps damping; 0.05 keeps near-neutral modes)
+    imx = getopt(Opt,'pse_imag_max',0.05);
+    b = real(a) > 0.005 & real(a) < 0.5 & imag(a) > -0.1 & imag(a) < imx;
+    if any(b); a = a(b);  V = V(:,b); end
+
+    % Select the physical mode
+    Uc = bf.U(:,1);
+    kd = find(Uc <= 0.99*max(Uc), 1);  if isempty(kd); kd = 1; end
+    if ~isempty(getopt(Opt,'pse_alpha0',[]))
+        [~,i] = min(abs(a - Opt.pse_alpha0));  alpha = a(i);
+    else
+        [alpha,i] = EVfilter(a, V(2*N+1:3*N,:), y, omega, beta, y(kd), SG.Ma, Opt.mode_select);
+    end
+    phi = V(:,i);
+end
+
+%% Promote the seed to a PSE eigenmode
 dx = xv(2) - xv(1);
 for it = 1:20
     [E,G] = operator(bf,1,1i*alpha,omega,beta,D1,D2,SG);
